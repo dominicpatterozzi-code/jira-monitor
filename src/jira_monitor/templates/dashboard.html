@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="refresh" content="1800">
+  <title>Jira Monitor</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-size: 14px;
+      background: #f5f6fa;
+      color: #172b4d;
+      min-height: 100vh;
+    }
+
+    header {
+      background: #0052cc;
+      color: #fff;
+      padding: 16px 24px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    header h1 { font-size: 20px; font-weight: 600; flex: 1; }
+
+    header .meta { font-size: 12px; opacity: 0.8; }
+
+    .refresh-btn {
+      background: #fff;
+      color: #0052cc;
+      border: none;
+      border-radius: 4px;
+      padding: 8px 16px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .refresh-btn:hover { background: #e6efff; }
+
+    main { padding: 24px; max-width: 1400px; margin: 0 auto; }
+
+    section { margin-bottom: 32px; }
+
+    section h2 {
+      font-size: 16px;
+      font-weight: 600;
+      margin-bottom: 12px;
+      color: #172b4d;
+    }
+
+    .card {
+      background: #fff;
+      border-radius: 6px;
+      box-shadow: 0 1px 3px rgba(0,0,0,.08);
+      overflow: hidden;
+    }
+
+    /* ── Table ── */
+    table { width: 100%; border-collapse: collapse; }
+
+    th, td {
+      padding: 10px 14px;
+      text-align: left;
+      border-bottom: 1px solid #f0f0f0;
+    }
+
+    th {
+      background: #f7f8fc;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: .5px;
+      color: #6b778c;
+      cursor: pointer;
+      user-select: none;
+      white-space: nowrap;
+    }
+    th:hover { background: #eef0f8; }
+    th.sort-asc::after  { content: " ▲"; }
+    th.sort-desc::after { content: " ▼"; }
+
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: #fafbff; }
+
+    td a {
+      color: #0052cc;
+      text-decoration: none;
+      font-weight: 600;
+    }
+    td a:hover { text-decoration: underline; }
+
+    /* ── Status badges ── */
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 12px;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: .4px;
+      white-space: nowrap;
+    }
+    .badge-todo     { background: #dfe1e6; color: #5e6c84; }
+    .badge-inprog   { background: #deebff; color: #0747a6; }
+    .badge-done     { background: #e3fcef; color: #006644; }
+    .badge-blocked  { background: #ffebe6; color: #bf2600; }
+    .badge-review   { background: #fff0b3; color: #172b4d; }
+    .badge-default  { background: #eee; color: #444; }
+
+    /* ── Transitions list ── */
+    .transitions { list-style: none; }
+
+    .transition-item {
+      padding: 12px 16px;
+      border-bottom: 1px solid #f0f0f0;
+      display: grid;
+      grid-template-columns: 90px 1fr auto;
+      gap: 8px;
+      align-items: center;
+    }
+    .transition-item:last-child { border-bottom: none; }
+
+    .tr-key { font-weight: 600; color: #0052cc; text-decoration: none; white-space: nowrap; }
+    .tr-key:hover { text-decoration: underline; }
+
+    .tr-body { display: flex; flex-direction: column; gap: 2px; }
+    .tr-summary { color: #172b4d; }
+    .tr-arrow { font-size: 12px; color: #6b778c; }
+
+    .tr-time { font-size: 11px; color: #97a0af; white-space: nowrap; }
+
+    .empty { padding: 32px; text-align: center; color: #6b778c; font-size: 13px; }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>Jira Monitor</h1>
+  {% if last_polled %}
+  <span class="meta">Last polled: {{ last_polled | replace("T", " ") | truncate(19, True, "") }} UTC</span>
+  {% else %}
+  <span class="meta">Not yet polled</span>
+  {% endif %}
+  <form method="post" action="/refresh">
+    <button class="refresh-btn" type="submit">Refresh Now</button>
+  </form>
+</header>
+
+<main>
+
+  <!-- ── Assigned Issues ── -->
+  <section>
+    <h2>Assigned Issues ({{ issues | length }})</h2>
+    <div class="card">
+      {% if issues %}
+      <table id="issues-table">
+        <thead>
+          <tr>
+            <th data-col="0">Key</th>
+            <th data-col="1">Summary</th>
+            <th data-col="2">Project</th>
+            <th data-col="3">Type</th>
+            <th data-col="4">Priority</th>
+            <th data-col="5">Status</th>
+            <th data-col="6">Updated</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for issue in issues %}
+          <tr>
+            <td><a href="{{ issue.url }}" target="_blank" rel="noopener">{{ issue.key }}</a></td>
+            <td>{{ issue.summary }}</td>
+            <td>{{ issue.project }}</td>
+            <td>{{ issue.issuetype }}</td>
+            <td>{{ issue.priority }}</td>
+            <td>{{ issue.status | status_badge }}</td>
+            <td>{{ issue.updated | friendly_date }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+      <p class="empty">No issues assigned to you.</p>
+      {% endif %}
+    </div>
+  </section>
+
+  <!-- ── Recent Changes ── -->
+  <section>
+    <h2>Recent Changes ({{ transitions | length }})</h2>
+    <div class="card">
+      {% if transitions %}
+      <ul class="transitions">
+        {% for t in transitions %}
+        <li class="transition-item">
+          <a class="tr-key" href="{{ jira_url }}/browse/{{ t.key }}" target="_blank" rel="noopener">
+            {{ t.key }}
+          </a>
+          <div class="tr-body">
+            <span class="tr-summary">{{ t.summary }}</span>
+            <span class="tr-arrow">
+              {{ t.from | status_badge }} → {{ t.to | status_badge }}
+            </span>
+          </div>
+          <span class="tr-time">{{ t.at | friendly_date }}</span>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p class="empty">No status transitions recorded yet.</p>
+      {% endif %}
+    </div>
+  </section>
+
+</main>
+
+<script>
+// ── Client-side table sort ──
+(function () {
+  const table = document.getElementById("issues-table");
+  if (!table) return;
+
+  let sortCol = 6; // default: Updated
+  let sortAsc = false;
+
+  const headers = table.querySelectorAll("th");
+
+  function sortTable(col, asc) {
+    const tbody = table.tBodies[0];
+    const rows = Array.from(tbody.rows);
+    rows.sort((a, b) => {
+      const av = a.cells[col].innerText.trim();
+      const bv = b.cells[col].innerText.trim();
+      return asc ? av.localeCompare(bv) : bv.localeCompare(av);
+    });
+    rows.forEach(r => tbody.appendChild(r));
+    headers.forEach(h => h.classList.remove("sort-asc", "sort-desc"));
+    headers[col].classList.add(asc ? "sort-asc" : "sort-desc");
+  }
+
+  headers.forEach((th, idx) => {
+    th.addEventListener("click", () => {
+      if (sortCol === idx) {
+        sortAsc = !sortAsc;
+      } else {
+        sortCol = idx;
+        sortAsc = true;
+      }
+      sortTable(sortCol, sortAsc);
+    });
+  });
+
+  // Apply default sort on load
+  sortTable(sortCol, sortAsc);
+})();
+
+// ── Auto-refresh fallback via JS (30 min) ──
+setTimeout(() => location.reload(), 30 * 60 * 1000);
+</script>
+
+</body>
+</html>

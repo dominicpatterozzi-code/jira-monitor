@@ -1,0 +1,47 @@
+[tool.poetry]
+name = "jira-monitor"
+version = "0.1.0"
+description = "Local dashboard tracking Jira Cloud issues and status transitions"
+authors = []
+packages = [{ include = "jira_monitor", from = "src" }]
+
+[[tool.poetry.source]]
+name = "rl-artifactory"
+url = "https://artifacts.rl.dev/artifactory/api/pypi/pypi-virtual/simple"
+priority = "primary"
+
+[tool.poetry.dependencies]
+python = "^3.13"
+fastapi = "==0.128.8"
+uvicorn = { version = "==0.39.0", extras = ["standard"] }
+httpx = "==0.28.1"
+jinja2 = "==3.1.6"
+pydantic-settings = "==2.11.0"
+apscheduler = "==3.11.2"
+
+[tool.poetry.group.dev.dependencies]
+pytest = "==8.4.2"
+pytest-asyncio = "==1.2.0"
+respx = "==0.22.0"
+ruff = "==0.15.2"
+ty = "==0.0.18"
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+ignore = []
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+
+[tool.ty.rules]
+# Treat missing stubs as warnings, not errors, while ecosystem catches up
+unknown-import-module = "warn"
+
+[build-system]
+requires = ["poetry-core"]
+build-backend = "poetry.core.masonry.api"
